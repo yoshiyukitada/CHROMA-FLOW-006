@@ -10,8 +10,8 @@ let t = 0;
 const palette = [
   { h: 220, s: 100, b: 48 },
   { h: 270, s: 100, b: 45 },
-  { h: 52,  s: 100, b: 55 },
-  { h: 27,  s: 100, b: 52 },
+  { h: 52, s: 100, b: 55 },
+  { h: 27, s: 100, b: 52 },
   { h: 245, s: 100, b: 48 },
   { h: 290, s: 100, b: 42 }
 ];
@@ -61,27 +61,25 @@ function startAudio() {
 function draw() {
   background(0, 0, 0);
 
-  if (!audioReady) {
-    fill(0, 0, 65);
-    noStroke();
-    textSize(16);
-    text("CHROMA FLOW 006", 20, 90);
-    return;
+  let bass = 0;
+  let mid = 0;
+  let treble = 0;
+
+  // マイクが起動した場合だけ音を解析
+  if (audioReady) {
+    fft.analyze();
+    bass = fft.getEnergy("bass");
+    mid = fft.getEnergy("mid");
+    treble = fft.getEnergy("treble");
   }
 
-  fft.analyze();
-
-  let bass = fft.getEnergy("bass");
-  let mid = fft.getEnergy("mid");
-  let treble = fft.getEnergy("treble");
-
-  t += 0.006 + bass * 0.000025;
+  // 音がなくてもゆっくり動く
+  t += audioReady
+    ? 0.006 + bass * 0.000025
+    : 0.006;
 
   let ctx = drawingContext;
-
   ctx.save();
-
-  // 色を自然に重ねる
   ctx.globalCompositeOperation = "screen";
 
   for (let i = 0; i < blobs.length; i++) {
@@ -103,9 +101,12 @@ function draw() {
     b.x = lerp(b.x, targetX, 0.012 * b.drift);
     b.y = lerp(b.y, targetY, 0.012 * b.drift);
 
-    let pulse = map(bass, 0, 255, 0.9, 1.35);
-    let size = b.baseSize * pulse;
+    // 音なしでも一定のサイズで動く
+    let pulse = audioReady
+      ? map(bass, 0, 255, 0.9, 1.35)
+      : 1.0;
 
+    let size = b.baseSize * pulse;
     let hue = b.color.h + sin(t + b.phase) * 4;
 
     let gradient = ctx.createRadialGradient(
@@ -143,7 +144,6 @@ function draw() {
     );
 
     ctx.fillStyle = gradient;
-
     ctx.beginPath();
 
     ctx.ellipse(
@@ -159,9 +159,7 @@ function draw() {
     ctx.fill();
   }
 
-  // ごく控えめな白いハイライト
-  ctx.globalCompositeOperation = "screen";
-
+  // 控えめな白いハイライト
   for (let i = 0; i < 3; i++) {
     let x = width * (0.25 + i * 0.25);
     let y = height * 0.5 +
@@ -187,6 +185,14 @@ function draw() {
   }
 
   ctx.restore();
+
+  // マイク起動前のタイトル
+  if (!audioReady) {
+    fill(0, 0, 65);
+    noStroke();
+    textSize(16);
+    text("CHROMA FLOW 006", 20, 90);
+  }
 }
 
 function windowResized() {
